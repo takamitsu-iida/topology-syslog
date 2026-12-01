@@ -86,18 +86,17 @@ export function IncidentDetail() {
     onSuccess: (data) => setAiReport(data.report),
   })
 
-  const { mutate: triggerInvestigation, isPending: isStarting } = useMutation({
+  const { mutate: triggerInvestigation, isPending: isStarting, error: startInvestigationError } = useMutation({
     mutationFn: () => startInvestigation(id!),
+    onSuccess: (data) => queryClient.invalidateQueries({ queryKey: ['investigation', data.incident_id] }),
   })
-  const { data: investigationReport } = useQuery({
+  const { data: investigationReport, error: investigationError } = useQuery({
     queryKey: ['investigation', id],
     queryFn: () => getInvestigation(id!),
     enabled: !!id,
-    // 完了 or 失敗になるまで 3 秒ごとにポーリング
-    refetchInterval: (query) => {
-      const status = query.state.data?.status
-      return status === 'completed' || status === 'failed' || status === 'interrupted' ? false : 3000
-    },
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.status !== 'error' && query.state.data?.status === 'running' ? 3000 : false,
   })
 
   if (isLoading) return <div className="p-4 text-gray-500">読み込み中…</div>
@@ -449,7 +448,19 @@ export function IncidentDetail() {
           </button>
         </div>
 
-        {!investigationReport && (
+        {startInvestigationError && (
+          <p className="mt-3 text-sm text-red-600">
+            調査の開始に失敗しました: {startInvestigationError.message}
+          </p>
+        )}
+
+        {investigationError && (
+          <p className="mt-3 text-sm text-red-600">
+            調査結果の取得に失敗しました: {investigationError.message}
+          </p>
+        )}
+
+        {investigationReport === null && !investigationError && !startInvestigationError && (
           <p className="mt-3 text-sm text-gray-400">
             ボタンをクリックすると LLM エージェントが実機に SSH 接続して状態を収集します。
           </p>

@@ -464,6 +464,8 @@ maintenance-plans:
 
 `INVESTIGATION_ENABLED=true` と `PYATS_TESTBED_FILE` を設定すると、pyATS で実機へ read-only 接続し、LLM が調査コマンドを選択します。実行可能なコマンドは `show` / `display` 系に制限されています。
 
+`GET /incidents/{incident_id}/investigation` は未調査の場合に `200 OK` と JSON `null` を返します（存在しないインシデントは `404`）。UI は調査開始・再調査後に結果を取得し、実行中だけ 3 秒ごとに更新します。取得エラー時はポーリングを停止し、画面にエラーを表示します。
+
 ---
 
 ## テスト

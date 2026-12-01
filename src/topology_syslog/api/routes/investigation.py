@@ -93,12 +93,15 @@ async def start_investigation(incident_id: str, request: Request) -> Investigati
     return InvestigationStartOut(incident_id=incident_id, status="running")
 
 
-@router.get("/incidents/{incident_id}/investigation", response_model=InvestigationReportOut)
-async def get_investigation(incident_id: str, request: Request) -> InvestigationReportOut:
-    """指定インシデントの調査状況・結果を返す。"""
+@router.get("/incidents/{incident_id}/investigation", response_model=InvestigationReportOut | None)
+async def get_investigation(incident_id: str, request: Request) -> InvestigationReportOut | None:
+    """指定インシデントの調査状況・結果を返す。未調査の場合は null。"""
     report = await asyncio.to_thread(request.app.state.investigation_store.get, incident_id)
     if report is None:
-        raise HTTPException(status_code=404, detail="調査結果が見つかりません")
+        incident = await asyncio.to_thread(request.app.state.store.get_by_id, incident_id)
+        if incident is None:
+            raise HTTPException(status_code=404, detail="Incident not found")
+        return None
 
     return InvestigationReportOut(
         incident_id=report.incident_id,

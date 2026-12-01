@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from topology_syslog.api.main import create_app
 from topology_syslog.investigation.models import CommandResult, InvestigationReport
+from topology_syslog.models import Incident
 from topology_syslog.persistence.investigation_store import InvestigationStore
 
 
@@ -63,3 +64,24 @@ def test_investigation_api_returns_persisted_report_when_agent_is_disabled(tmp_p
     assert response.status_code == 200
     assert response.json()["status"] == "completed"
     assert response.json()["commands"][0]["command"] == "show interfaces"
+
+
+def test_investigation_api_returns_null_before_investigation(client, app):
+    app.state.store.save(Incident(
+        incident_id="INC-INVESTIGATION-001",
+        created_at=datetime(2026, 9, 3, 10, 0, tzinfo=timezone.utc),
+        root_cause_node="r1",
+        primary_event="Interface is down.",
+    ))
+
+    response = client.get("/incidents/INC-INVESTIGATION-001/investigation")
+
+    assert response.status_code == 200
+    assert response.json() is None
+
+
+def test_investigation_api_returns_404_for_missing_incident(client):
+    response = client.get("/incidents/INC-MISSING/investigation")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Incident not found"
